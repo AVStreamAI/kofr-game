@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>СМЕНА — будни проката</title>
+  <link rel="stylesheet" href="/src/ui.css" />
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="hud" class="hidden">
+    <div id="tablet">
+      <div class="row"><span class="k" id="phaseLabel">До старта</span><span class="v" id="timer">7:00</span></div>
+      <div class="row"><span class="k">Спина</span><span class="v" id="back">0</span><div class="bar"><i id="backBar"></i></div></div>
+      <div class="row"><span class="k">Злость заказчика</span><span class="v" id="pulse">10</span><div class="bar"><i id="pulseBar"></i></div></div>
+      <div class="row"><span class="k">Звук</span><span class="v dept" id="sound">не проверен</span></div>
+      <div class="row hidden" id="videoRow"><span class="k">Видео</span><span class="v dept" id="video">—</span></div>
+      <div class="row small"><span class="k">Гафа</span><span class="v" id="gaffer">12</span></div>
+    </div>
+    <div id="hands"></div>
+    <div id="command" class="hidden"></div>
+    <div id="radio"></div>
+    <div id="prompt"></div>
+    <div id="toast"></div>
+    <div id="help">WASD — идти · Shift — бегом (с лёгким) · мышь с зажатой кнопкой — камера · колесо — зум<br>E — взять / воткнуть / сказать · держать E — смотать чисто · Tab — другое гнездо · Q — положить · R — повернуть<br>F — «раз-раз» у пульта · G — гафа на кабель · C — сесть на кофр · Enter — звать гостей раньше</div>
+  </div>
+
+  <div id="dialog" class="hidden">
+    <div class="who" id="dialogWho"></div>
+    <div class="text" id="dialogText"></div>
+    <div class="choices" id="dialogChoices"></div>
+  </div>
+
+  <div id="intro" class="screen">
+    <div class="card">
+      <div class="sign">СМЕНА</div>
+      <div class="sub">будни проката · контора «КОФР»</div>
+      <div id="shiftPick"></div>
+      <div id="introBody"></div>
+      <button id="startBtn">Начать смену</button>
+    </div>
+  </div>
+
+  <div id="act" class="screen hidden">
+    <div class="card">
+      <div class="sign small">АКТ СДАЧИ</div>
+      <div id="actMarks"></div>
+      <div id="actVerdict"></div>
+      <div id="actMoney"></div>
+      <div id="actLesha" class="muted"></div>
+      <button id="againBtn">Переиграть</button>
+      <button id="nextBtn" class="hidden">Следующая смена</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
