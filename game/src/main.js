@@ -91,8 +91,10 @@ G.addBack = (v) => {
   }
 };
 G.addPulse = (v) => {
+  if (G.phase === 'act' || G.phase === 'intro') return;
   G.pulse = THREE.MathUtils.clamp(G.pulse + v, 0, 100);
   G.pulseMax = Math.max(G.pulseMax, G.pulse);
+  if (G.pulse >= 100) G.director.blow();
 };
 G.onChainChanged = () => {
   for (const c of G.cables) c.dirty = true;

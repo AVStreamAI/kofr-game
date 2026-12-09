@@ -319,6 +319,24 @@ export class BaseDirector {
     G.ui.act({ marks: r.marks, verdict, money: rows.join('<br>'), lesha });
   }
 
+  // Злость дошла до сотки: заказчик снимает смену, касса ноль.
+  blow() {
+    const G = this.G;
+    if (G.phase === 'act' || G.phase === 'intro') return;
+    G.phase = 'act';
+    G.pulse = 100;
+    G.ui.closeDialog();
+    this.client?.say(this.clientLines?.blow, 4);
+    sfx.howl();
+    G.onShiftDone?.('ПРОВАЛ');
+    G.ui.act({
+      marks: [{ name: 'Злость', ok: false, line: 'Дошла до 100. Заказчик снял смену.' }],
+      verdict: 'ПРОВАЛ',
+      money: '<b>Итого: 0 ₽</b>',
+      lesha: this.L.lesha.blow,
+    });
+  }
+
   commonMarks(missing) {
     const G = this.G;
     const ml = this.L.lesha;
@@ -335,6 +353,7 @@ export class BaseDirector {
   // ---------------- кадр ----------------
   update(dt) {
     const G = this.G;
+    if (G.phase === 'act') return;
     if (this.timers) {
       const due = this.timers.filter((t) => G.time >= t.at);
       if (due.length) { this.timers = this.timers.filter((t) => G.time < t.at); for (const t of due) t.fn(); }
@@ -354,6 +373,7 @@ export class BaseDirector {
       this.gafferHint();
     }
     this.tick(dt);
+    if (G.phase === 'act') return;
     if (!this.hintAt.stairs && G.player.climbed > 1.2 && G.player.load() > 0) this.natasha('stairs');
     const galya = G.npcs.galya;
     const f = G.player.feet;
@@ -361,7 +381,7 @@ export class BaseDirector {
       this.galyaGreeted = true;
       galya.say(this.L.galya.hello, 4);
     }
-    if (G.pulse >= 90 && !this.hintAt.p90) { this.hintAt.p90 = G.time; G.ui.toast('Заказчик на 90. Он уже сам лезет.'); }
+    if (G.pulse >= 90 && !this.hintAt.p90) { this.hintAt.p90 = G.time; G.ui.toast('Заказчик на 90. На сотке снимет смену.'); }
   }
 
   baseInteractions(f, cands) {
