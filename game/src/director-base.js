@@ -119,7 +119,6 @@ export class BaseDirector {
   // ---------------- Галя ----------------
   talkGalya() {
     const G = this.G;
-    const g = G.npcs.galya;
     const Lg = this.L.galya;
     const cl = this.client;
     const ch = [];
@@ -143,8 +142,7 @@ export class BaseDirector {
           G.level.bunMesh.visible = false;
           G.addPulse(-30);
           G.stats.bunGiven = true;
-          g.say(Lg.gave, 5);
-          cl?.say(this.clientLines.bunTaken, 4);
+          G.ui.reply('Галя', Lg.gave, () => G.ui.reply(cl.name, this.clientLines.bunTaken));
           G.ui.toast('Пульс −30');
         },
       });
@@ -158,8 +156,7 @@ export class BaseDirector {
           this.tea = true;
           G.addBack(-10);
           sfx.eat();
-          g.say(Lg.socket, 6);
-          G.ui.radio('Галя', Lg.socket, 'galya');
+          G.ui.reply('Галя', Lg.socket);
           G.flags.socketHint = true;
         },
       });
@@ -167,7 +164,6 @@ export class BaseDirector {
     ch.push({ text: 'Потом, Галя. Работаю.', fn: () => {} });
     const text = !this.galyaGreeted ? Lg.hello : ch.length === 1 ? Lg.empty : this.bun ? 'Бери, пока официант не унёс.' : Lg.noBun;
     this.galyaGreeted = true;
-    g.say(text, 3);
     G.ui.dialog('Галя', text, ch);
   }
 
@@ -264,6 +260,7 @@ export class BaseDirector {
     const c = this.command;
     c.left -= dt;
     if (c.need && c.need()) c.progress += dt;
+    else if (this.desk) c.progress = 0;
     if (c.need && c.progress >= c.hold) return this.finishCommand(true);
     if (c.left <= 0) return this.finishCommand(false);
     G.ui.command(c);

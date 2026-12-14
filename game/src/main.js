@@ -131,6 +131,10 @@ window.__cam = (y, p = pitch, d = dist) => { yaw = y; pitch = p; dist = d; lastD
 let eDown = false, eTime = 0, eTarget = null;
 
 addEventListener('keydown', (e) => {
+  if (G.director.desk?.open) {
+    if (e.code === 'KeyF' && !e.repeat) G.director.desk.close();
+    return;
+  }
   keys[e.code] = true;
   if (G.phase === 'intro' || G.phase === 'act' || G.ui.dialogOpen || e.repeat) return;
   if (e.code === 'KeyE') {
@@ -145,6 +149,11 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') tapeHere(G);
   if (e.code === 'KeyC') toggleSit(G);
   if (e.code === 'KeyF') {
+    if (G.director.desk && G.phase === 'event') {
+      if (G.director.nearDesk(G.player.feet)) G.director.desk.show();
+      else G.ui.toast('Подойди к пульту и нажми F');
+      return;
+    }
     const m = G.director.mixer();
     const f = G.player.feet;
     if (m && m.state === 'ground' && Math.hypot(m.pos.x - f.x, m.pos.z - f.z) < 2.2) G.director.checkSound();
@@ -155,19 +164,19 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => {
   keys[e.code] = false;
   if (e.code === 'KeyE' && eDown) {
-    if (eTime < 0.3 && eTarget?.tap) eTarget.tap();
+    if (!G.ui.dialogOpen && !G.director.desk?.open && eTime < 0.3 && eTarget?.tap) eTarget.tap();
     eDown = false; eTarget = null;
   }
 });
 renderer.domElement.addEventListener('pointerdown', () => { dragging = true; sfx.unlock(); });
 addEventListener('pointerup', () => { dragging = false; });
 addEventListener('pointermove', (e) => {
-  if (!dragging) return;
+  if (!dragging || G.ui.dialogOpen || G.director.desk?.open) return;
   yaw -= e.movementX * 0.005;
   pitch = THREE.MathUtils.clamp(pitch + e.movementY * 0.004, 0.25, 1.35);
   lastDrag = G.time;
 });
-addEventListener('wheel', (e) => { dist = THREE.MathUtils.clamp(dist + e.deltaY * 0.01, 4, 16); });
+addEventListener('wheel', (e) => { if (G.ui.dialogOpen || G.director.desk?.open) return; dist = THREE.MathUtils.clamp(dist + e.deltaY * 0.01, 4, 16); });
 
 G.ui.intro(SHIFTS, S);
 document.getElementById('startBtn').onclick = () => {
@@ -246,6 +255,11 @@ timer.connect(document);
 renderer.setAnimationLoop((t) => {
   timer.update(t);
   const dt = Math.min(timer.getDelta(), 0.1);
+  if (G.ui.dialogOpen || G.director.desk?.open) {
+    dragging = eDown = false;
+    eTarget = null;
+  }
+  if (G.ui.dialogOpen) return;
   readInput();
   if (G.phase !== 'intro' && G.phase !== 'act') {
     G.time += dt;

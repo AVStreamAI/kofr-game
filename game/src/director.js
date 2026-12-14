@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Desk } from './desk.js';
 import { L } from './lines.js';
 import { sfx } from './audio.js';
 import { evalSound } from './chain.js';
@@ -13,6 +14,7 @@ const SETUP_SECONDS = 420;
 export class Director extends BaseDirector {
   constructor(G) {
     super(G, L, { setupSeconds: SETUP_SECONDS });
+    this.desk = new Desk(G);
     this.clientLines = L.nephew;
     this.clientDative = 'племяннику';
     this.nephewWaiting = false;
@@ -33,6 +35,7 @@ export class Director extends BaseDirector {
     const p = G.player;
     const pf = p.feet;
     const inHall = pf.y > HALL_Y - 0.5;
+    if (G.phase === 'event') this.desk.update();
     this.helpCooldown -= dt;
 
     if (this.nephewState === 'idle') {
@@ -84,7 +87,7 @@ export class Director extends BaseDirector {
         n.lookAt(pf);
         this.nephewWaiting = true;
         this.nephewState = 'waiting';
-        if (!G.ui.dialogOpen && !p.trailing) this.talkNephew();
+        if (!G.ui.dialogOpen && !this.desk.open && !p.trailing) this.talkNephew();
         else n.say('Можно вас на секунду?', 3);
       }
     }
@@ -92,31 +95,29 @@ export class Director extends BaseDirector {
 
   talkNephew() {
     const G = this.G;
-    const n = G.npcs.nephew;
     this.nephewWaiting = false;
     this.asked = true;
-    n.say(L.nephew.ask, 5);
     G.ui.dialog('Племянник именинника', L.nephew.ask, [
       {
-        text: 'Сделаю. Три минуты — будет второй ручной.',
+        text: 'Дай три минуты. В бардачке есть запасной.',
         fn: () => {
           G.flags.mic2Task = true;
           G.flags.mic2Deadline = G.time + 180;
           G.addPulse(-5);
-          n.say(L.nephew.thanks, 3);
+          G.ui.reply('Племянник', L.nephew.thanks);
           this.later(1.5, () => this.natasha('mic2'));
           this.nephewBack();
         },
       },
       {
         text: 'В райдере нет. Доплата и пятнадцать минут — Шеф подтвердит.',
-        fn: () => { G.addPulse(5); n.say(L.nephew.meh, 3); this.nephewBack(); },
+        fn: () => { G.addPulse(5); G.ui.reply('Племянник', L.nephew.meh); this.nephewBack(); },
       },
       {
-        text: 'Мне базу спросить.',
+        text: 'Уточню на базе, какие у нас сегодня подарки.',
         fn: () => {
-          n.say('Ну спросите…', 2.5);
-          this.later(4, () => { this.natasha('base'); n.say(L.nephew.meh, 3); G.addPulse(8); });
+          G.ui.reply('Племянник', 'Только не по громкой. Он рядом.');
+          this.later(4, () => { this.natasha('base'); G.addPulse(8); });
           this.nephewBack();
         },
       },
@@ -145,7 +146,17 @@ export class Director extends BaseDirector {
     G.ui.toast('Запасной ручной и хвост');
   }
 
+  nearDesk(f) {
+    const m = this.mixer();
+    return m?.state === 'ground' && !this.G.inVan(m.pos) && flat(m.pos, f) < 2.2 && Math.abs(m.pos.y - f.y) < 1.5;
+  }
+
+  onTeardown() { this.desk.close(); }
+
   interactions(f, cands) {
+    if (this.G.phase === 'event' && !this.G.player.trailing && !this.G.player.hands.length && this.nearDesk(f)) {
+      cands.push({ d: -2, text: '[E / F] Открыть пульт', tap: () => this.desk.show() });
+    }
     const G = this.G;
     const neph = G.npcs.nephew;
     if (this.nephewWaiting) {
@@ -162,6 +173,7 @@ export class Director extends BaseDirector {
   // ---------------- мероприятие ----------------
   onEventStart() {
     const G = this.G;
+    if (G.sound.state === 'live' && !G.player.trailing && this.nearDesk(G.player.feet)) this.desk.show();
     let i = 0;
     for (const t of G.level.tables.slice(0, 5)) {
       for (let k = 0; k < 3; k++) {
@@ -178,21 +190,20 @@ export class Director extends BaseDirector {
   commands() {
     const G = this.G;
     const live = () => G.sound.state === 'live';
-    const atMixer = () => { const m = this.mixer(); return m && m.state === 'ground' ? m.pos : null; };
+    const mix = this.desk.level;
     return [
       { text: 'Тост! Дядя Вова берёт микрофон', hint: 'нужен звук в live 5 секунд', time: 35, need: live, hold: 5 },
-      { text: '«Погромче!» — последний ряд не слышит', hint: 'у пульта: фейдер', time: 30, action: { text: 'Фейдер вверх', at: atMixer, fn: () => {} }, say: L.nephew.loud },
+      { text: '«Погромче!» — последний ряд не слышит', hint: 'F у пульта · MIC 75–90% на 2 с', time: 30, need: () => live() && mix.mic >= 75 && mix.mic <= 90, hold: 2, say: L.nephew.loud },
       ...(G.flags.mic2Task ? [{
         text: 'Второй тост — от стола', hint: 'запасной ручной в пульте', time: 45, hold: 3, say: L.nephew.toast2,
         need: () => G.sound.spareOn && (G.sound.state === 'live' || G.sound.state === 'howl'),
         onDone: (ok) => { if (ok) G.addPulse(G.time <= G.flags.mic2Deadline ? -15 : -5); },
       }] : []),
       {
-        text: 'Торт! Все поют — выключи микрофон', hint: 'у пульта, пока не завыло', time: 14, say: L.nephew.cake, cake: true,
-        action: { text: 'Выключить микрофон', at: atMixer, fn: () => { G.mixerMuted = true; } },
-        onDone: (ok) => { if (!ok) G.mixerMuted = true; },
+        text: 'Торт! Все поют — выключи микрофон', hint: 'F · MIC в ноль, музыка ≥ 60% на 1 с', time: 14, say: L.nephew.cake, cake: true,
+        need: () => G.sound.state === 'muted' && mix.mic === 0 && mix.music >= 60 && mix.main >= 40, hold: 1,
       },
-      { text: 'Микрофон обратно — тост за маму', hint: 'у пульта', time: 25, action: { text: 'Включить микрофон', at: atMixer, fn: () => { G.mixerMuted = false; } } },
+      { text: 'Микрофон обратно — тост за маму', hint: 'F · MIC ≥ 50%, музыка ≤ 30% на 2 с', time: 25, need: () => live() && mix.mic >= 50 && mix.music <= 30, hold: 2 },
       { text: 'Финальный тост', hint: 'держи live до конца', time: 35, need: live, hold: 6, final: true },
     ];
   }

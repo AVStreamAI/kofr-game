@@ -22,7 +22,6 @@ export class Director3 extends BaseDirector {
     this.asked = false;
     this.helpCooldown = 0;
     this.sittingSeen = false;
-    this.guardWait = false;
     this.riding = false;
     this.tubeOnLanding = false;
     this.kirillGone = false;
@@ -133,10 +132,8 @@ export class Director3 extends BaseDirector {
 
   talkKirill() {
     const G = this.G;
-    const k = G.npcs.kirill;
     this.kWaiting = false;
     this.asked = true;
-    k.say(L.kirill.ask, 6);
     G.ui.dialog('Кирилл, координатор форума', L.kirill.ask, [
       {
         text: 'Сделаем. Два воша из чемодана, колонки не в кадр.',
@@ -144,7 +141,7 @@ export class Director3 extends BaseDirector {
           G.flags.lightsTask = true;
           G.level.lightsCross.mesh.visible = true;
           G.addPulse(-8);
-          k.say(L.kirill.thanks, 3);
+          G.ui.reply('Кирилл', L.kirill.thanks);
           this.later(1.5, () => {
             const lc = this.item('lightsCase');
             if (!G.flags.lightsUp && !(lc.state === 'ground' && G.level.hall(lc.pos))) this.natasha('lights');
@@ -154,13 +151,13 @@ export class Director3 extends BaseDirector {
       },
       {
         text: 'Свет не заказан. Звук и картинка будут, свет — ваш верхний.',
-        fn: () => { G.addPulse(5); k.say(L.kirill.meh, 3); this.later(2, () => this.natasha('lightsNo')); this.kState = 'idle'; },
+        fn: () => { G.addPulse(5); G.ui.reply('Кирилл', L.kirill.meh); this.later(2, () => this.natasha('lightsNo')); this.kState = 'idle'; },
       },
       {
-        text: 'Мне базу спросить.',
+        text: 'Сейчас уточню, входит ли красота в смету.',
         fn: () => {
-          k.say('Ну спросите…', 2.5);
-          this.later(4, () => { this.natasha('base'); k.say(L.kirill.meh, 3); G.addPulse(8); });
+          G.ui.reply('Кирилл', 'Только быстро. У меня через пять минут уже фотоотчёт.');
+          this.later(4, () => { this.natasha('base'); G.addPulse(8); });
           this.kState = 'idle';
         },
       },
@@ -186,53 +183,24 @@ export class Director3 extends BaseDirector {
   // В списках вас нет никогда: охрана → организаторы → охрана → организаторы → звонок охране.
   talkGuard() {
     const G = this.G;
-    const guard = G.npcs.guard;
-    const g = L.guard;
-    const phone = (text) => { sfx.radio(); G.ui.radio('Кирилл · телефон', text); };
-    const busy = (sec, fn) => { this.guardWait = true; this.later(sec, () => { this.guardWait = false; fn(); }); };
-    const step = this.guardStep || 0;
-
-    if (step === 0) {
-      guard.say(g.noList, 3);
-      G.ui.dialog('Охранник', g.noList, [
-        {
-          text: 'Звоню организаторам.',
-          fn: () => {
-            G.ui.toast('Гудки…', 1.5);
-            busy(2, () => { phone(L.org.first); G.addPulse(3); this.guardStep = 1; });
-          },
-        },
-        { text: 'Отойти', fn: () => {} },
-      ]);
-    } else if (step === 1) {
-      guard.say(g.still, 3);
-      G.ui.dialog('Охранник', g.still, [
-        {
-          text: 'Поищите получше, пожалуйста.',
-          fn: () => {
-            guard.say(g.search, 2.5);
-            busy(3, () => { guard.say(g.callAgain, 3.5); this.guardStep = 2; });
-          },
-        },
-        { text: 'Отойти', fn: () => {} },
-      ]);
-    } else {
-      guard.say(g.callAgain, 3);
-      G.ui.dialog('Охранник', g.callAgain, [
-        {
-          text: 'Звоню ещё раз: «Кирилл, нас нет в списках».',
-          fn: () => {
-            G.ui.toast('Гудки…', 1.5);
-            busy(12, () => {});
-            this.later(2, () => { phone(L.org.second); G.addPulse(4); });
-            this.later(6, () => { sfx.radio(); guard.say(g.phone, 2.5); });
-            this.later(9, () => { guard.say(g.pass, 3); this.openGate(); });
-            this.later(12.5, () => guard.say(g.grumble, 4));
-          },
-        },
-        { text: 'Отойти', fn: () => {} },
-      ]);
-    }
+    const steps = [
+      ['Охранник', L.guard.noList, 'Набрать Кирилла. Он вчера лично подавал списки.'],
+      ['Кирилл · телефон', L.org.first, 'Попросить посмотреть в разделе «Оборудование».'],
+      ['Охранник', L.guard.callAgain, 'Кирилл, у меня тут пропуск только на кофр. Позвони на пост.'],
+      ['Кирилл · телефон', L.org.second, 'Подождать, пока зазвонит телефон на посту.'],
+      ['Охранник', L.guard.pass, 'Спасибо. На выезде нас тоже посчитайте.'],
+    ];
+    const i = this.guardStep || 0;
+    const [who, line, text] = steps[i];
+    const next = () => {
+      if (i === steps.length - 1) return this.openGate();
+      if (i === 0 || i === 2) G.addPulse(i === 0 ? 3 : 4);
+      if (G.phase === 'act') return;
+      if (i !== 1) sfx.radio();
+      this.guardStep = i + 1;
+      this.talkGuard();
+    };
+    G.ui.dialog(who, line, [{ text, fn: next }, { text: 'Отойти', fn: () => {} }]);
   }
 
   openGate() {
@@ -246,10 +214,8 @@ export class Director3 extends BaseDirector {
   // ---------------- координатор здания ----------------
   talkCoord() {
     const G = this.G;
-    const c = G.npcs.coord;
-    c.say(L.coord.ask, 4);
     G.ui.dialog('Координатор здания', L.coord.ask, [
-      { text: 'Распишусь. Ключ от чулана, на третий.', fn: () => { G.flags.chulanKey = true; c.say(L.coord.gave, 3); sfx.pick(); G.ui.toast('Ключ от чулана'); } },
+      { text: 'Распишусь. Ключ от чулана, на третий.', fn: () => { G.flags.chulanKey = true; G.ui.reply('Координатор здания', L.coord.gave); sfx.pick(); G.ui.toast('Ключ от чулана'); } },
       { text: 'Не надо, донесу как есть.', fn: () => {} },
     ]);
   }
@@ -493,7 +459,7 @@ export class Director3 extends BaseDirector {
     if (this.riding) return;
 
     let d;
-    if (!G.flags.pass && !this.guardWait && (d = near(lv.gatePos, 2.8)) != null) cands.push({ d: d - 0.6, text: ['[E] Охрана: «Вы к кому?»', '[E] Охрана: «Ну что, позвонили?»', '[E] Охрана: «ВАС НЕТ В СПИСКАХ»'][this.guardStep || 0], tap: () => this.talkGuard() });
+    if (!G.flags.pass && (d = near(lv.gatePos, 2.8)) != null) cands.push({ d: d - 0.6, text: '[E] Поговорить на проходной', tap: () => this.talkGuard() });
     if (!G.flags.chulanKey && (d = near(G.npcs.coord.pos, 2.2)) != null) cands.push({ d: d - 0.2, text: '[E] Координатор здания: ключ от чулана', tap: () => this.talkCoord() });
 
     if ((d = near(lv.liftDown, 1.5)) != null) cands.push({ d: d - 0.4, text: '[E] Гостевой лифт на 3-й', tap: () => this.ride(lv.liftUp) });

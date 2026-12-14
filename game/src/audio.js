@@ -53,3 +53,17 @@ export const sfx = {
   coin() { tone(880, 0.1, { type: 'square', gain: 0.07 }); tone(1320, 0.2, { type: 'square', gain: 0.07, delay: 0.1 }); },
   yank() { noise(0.18, { freq: 900, q: 2, gain: 0.4 }); tone(300, 0.2, { type: 'triangle', gain: 0.2, slide: 0.5 }); },
 };
+
+// Короткие ноты, чтобы при снятии питания не оставался зацикленный звук.
+export function banquetBeat(step, music, mic) {
+  const bass = [110, 110, 146.83, 164.81, 87.31, 87.31, 98, 123.47][step % 8];
+  if (music > 0) {
+    tone(bass, .23, { gain: .16 * music, type: 'triangle' });
+    if (step % 2 === 0) tone(140, .18, { slide: .32, gain: .19 * music });
+    else noise(.09, { freq: 4900, gain: .07 * music });
+    if (step % 4 === 3) tone(bass * 4, .21, { gain: .045 * music });
+  }
+  if (mic > 0 && step % 8 < 3) {
+    tone([196, 220, 174.61][step % 8], .18, { slide: .82, gain: .055 * mic, type: 'triangle' });
+  }
+}

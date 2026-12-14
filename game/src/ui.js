@@ -8,8 +8,9 @@ export class UI {
     this.radioEl = $('radio');
     this.dialogOpen = false;
     this.choices = [];
+    $('dialog').oncancel = e => e.preventDefault();
     addEventListener('keydown', (e) => {
-      if (!this.dialogOpen) return;
+      if (!this.dialogOpen || e.repeat) return;
       const n = parseInt(e.key, 10);
       if (n >= 1 && n <= this.choices.length) this.choose(n - 1);
     });
@@ -54,7 +55,16 @@ export class UI {
     if (el.innerHTML !== s) el.innerHTML = s;
   }
 
+  reply(who, text, fn = () => {}) {
+    this.dialog(who, text, [{ text: 'Дальше', fn }]);
+  }
+
   dialog(who, text, choices) {
+    if (this.G.phase === 'act') return;
+    for (const npc of Object.values(this.G.npcs)) {
+      npc.bubbleT = 0;
+      npc.bubbleEl.style.opacity = '0';
+    }
     this.dialogOpen = true;
     this.choices = choices;
     $('dialogWho').textContent = who;
@@ -67,7 +77,7 @@ export class UI {
       b.onclick = () => this.choose(i);
       box.appendChild(b);
     });
-    $('dialog').classList.remove('hidden');
+    $('dialog').showModal();
     this.G.player.frozen = true;
   }
 
@@ -79,7 +89,7 @@ export class UI {
 
   closeDialog() {
     this.dialogOpen = false;
-    $('dialog').classList.add('hidden');
+    $('dialog').close();
     this.G.player.frozen = false;
   }
 
@@ -118,6 +128,8 @@ export class UI {
   }
 
   act(res) {
+    this.G.director.desk?.close();
+    if (this.dialogOpen) this.closeDialog();
     $('hud').classList.add('hidden');
     $('act').classList.remove('hidden');
     $('actMarks').innerHTML = res.marks

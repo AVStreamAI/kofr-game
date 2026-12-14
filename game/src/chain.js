@@ -46,6 +46,11 @@ export function evalSound(G) {
   speaker.facingDir(f);
   if (f.z < 0.5) return { state: 'quiet', why: 'quietFacing', spareOn };
 
+  if (G.phase === 'event' && G.director.desk) {
+    const { mic, main } = G.director.desk.level;
+    if (mic === 0 || main === 0) return { state: 'muted', why: 'muted', spareOn };
+    if (mic < 35 || main < 40) return { state: 'quiet', why: 'level', spareOn };
+  }
   if (G.mixerMuted) return { state: 'muted', why: 'muted', spareOn };
 
   // петля: колонка смотрит в микрофон и стоит близко
