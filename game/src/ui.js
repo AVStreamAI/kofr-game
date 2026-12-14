@@ -61,6 +61,7 @@ export class UI {
 
   dialog(who, text, choices) {
     if (this.G.phase === 'act') return;
+    this.G.director.desk?.voice.stop();
     for (const npc of Object.values(this.G.npcs)) {
       npc.bubbleT = 0;
       npc.bubbleEl.style.opacity = '0';
@@ -128,6 +129,7 @@ export class UI {
   }
 
   act(res) {
+    this.G.director.desk?.voice.stop();
     this.G.director.desk?.close();
     if (this.dialogOpen) this.closeDialog();
     $('hud').classList.add('hidden');

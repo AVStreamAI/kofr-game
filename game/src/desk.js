@@ -1,4 +1,4 @@
-import { banquetBeat } from './audio.js';
+import { banquetBeat, ToastVoice } from './audio.js';
 import { STATE_RU } from './chain.js';
 
 const strips = [
@@ -12,6 +12,7 @@ export class Desk {
     this.G = G;
     this.level = { mic: 55, music: 20, main: 75 };
     this.beat = -1;
+    this.voice = new ToastVoice();
     const panel = this.panel = document.createElement('dialog');
     panel.id = 'desk';
     panel.setAttribute('aria-label', 'Звуковой пульт');
@@ -59,14 +60,15 @@ export class Desk {
     const { mic, music, main } = this.level;
     const beat = Math.floor(eventT * 4);
     const connected = sound.state !== 'dead' && ['live', 'howl', 'level', 'muted'].includes(sound.why);
-    const voice = connected && beat % 8 < 3 ? mic : 0;
+    const c = director.command;
+    const speaking = connected && c && !c.cake;
+    const voice = mic * this.voice.update(speaking ? c : null, mic * main / 10000);
     const track = connected ? music : 0;
     if (beat !== this.beat) {
       this.beat = beat;
-      banquetBeat(beat, track * main / 10000, voice * main / 10000);
+      banquetBeat(beat, track * main / 10000);
     }
     if (!this.open) return;
-    const c = director.command;
     const panel = this.panel;
     panel.querySelector('strong').textContent = c ? c.text : 'Пауза между тостами';
     panel.querySelector('section div').textContent = c ? c.hint + ' · ' + Math.ceil(c.left) + ' с' : 'Основной выход MAIN держи от 40%';
@@ -75,7 +77,7 @@ export class Desk {
     panel.querySelector('footer').textContent = 'Звук · ' + status + '     /     Злость ' + Math.round(pulse) + '%';
     const levels = [voice, track, Math.max(voice, track) * main / 100];
     this.strips.forEach((meter, i) => {
-      meter.style.height = levels[i] * (1 - (eventT * 4 - beat) * .55) + '%';
+      meter.style.height = levels[i] * (i === 1 ? 1 - (eventT * 4 - beat) * .55 : 1) + '%';
     });
   }
 }

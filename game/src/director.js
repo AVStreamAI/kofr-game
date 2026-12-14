@@ -151,7 +151,7 @@ export class Director extends BaseDirector {
     return m?.state === 'ground' && !this.G.inVan(m.pos) && flat(m.pos, f) < 2.2 && Math.abs(m.pos.y - f.y) < 1.5;
   }
 
-  onTeardown() { this.desk.close(); }
+  onTeardown() { this.desk.voice.stop(); this.desk.close(); }
 
   interactions(f, cands) {
     if (this.G.phase === 'event' && !this.G.player.trailing && !this.G.player.hands.length && this.nearDesk(f)) {
