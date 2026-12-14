@@ -5,26 +5,51 @@ import { Director3 } from '../src/director3.js';
 import { Director } from '../src/director.js';
 import { sfx } from '../src/audio.js';
 
-test('Проходная: продолжение после отхода, два звонка, открытие ворот', t => {
-  t.mock.method(sfx, 'radio', () => {});
-  t.mock.method(sfx, 'check', () => {});
-  let choices, pulse = 0, enabled = true;
-  const gate = { visible: true, userData: { collider: { setEnabled(v) { enabled = v; } } } };
-  const G = {
-    flags: {}, level: { gate }, addPulse(v) { pulse += v; },
-    ui: { dialog(who, text, options) { assert.ok(text); choices = options; } },
-  };
-  const d = new Director3(G);
-  d.talkGuard();
-  choices[0].fn();
-  choices[1].fn();
-  d.talkGuard();
-  assert.equal(d.guardStep, 1);
-  for (let i = 0; i < 4; i++) {
-    assert.equal(enabled, true);
-    choices[0].fn();
+import { UI } from '../src/ui.js';
+
+test('Проходная: паузы нельзя пропустить, отход не повторяет звонок', t => {
+  const cues = [];
+  for (const key of ['radio', 'check', 'paper', 'dial', 'ring']) {
+    t.mock.method(sfx, key, () => cues.push(key));
   }
+  let pulse = 0, enabled = true;
+  const lines = [];
+  const ui = Object.assign(Object.create(UI.prototype), {
+    dialog(who, text, choices) { lines.push(text); this.choices = choices; },
+    renderChoices(choices) { this.choices = choices; },
+    closeDialog() { this.choices = []; this.dialogTimer = null; },
+  });
+  const gate = { visible: true, userData: { collider: { setEnabled(v) { enabled = v; } } } };
+  const G = { time: 0, flags: {}, level: { gate }, addPulse(v) { pulse += v; }, ui };
+  const d = new Director3(G);
+  const wait = seconds => {
+    for (let i = 0; i < seconds * 100; i++) {
+      if (ui.dialogTimer) ui.choose(0);
+      ui.updateDialog(.01);
+    }
+  };
+  d.talkGuard();
+  wait(2);
+  assert.equal(lines.length, 1);
+  assert.equal(ui.choices.length, 0);
+  wait(.5);
+  ui.choose(0);
+  wait(5.5);
+  ui.choose(1);
+  d.talkGuard();
+  wait(.7);
+  assert.equal(d.guardStep, 1);
+  ui.choose(0);
+  wait(5.7);
+  assert.equal(lines.at(-1), 'ВАС НЕТ В СПИСКАХ.');
+  assert.equal(ui.choices.length, 0);
+  wait(2);
+  ui.choose(0);
+  wait(11);
+  assert.ok(enabled);
+  wait(1);
   assert.equal(pulse, 7);
+  assert.deepEqual(cues, ['dial', 'radio', 'paper', 'dial', 'radio', 'ring', 'radio', 'check']);
   assert.ok(G.flags.pass && !enabled && !gate.visible);
 });
 

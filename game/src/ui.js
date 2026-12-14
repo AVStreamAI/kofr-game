@@ -59,6 +59,29 @@ export class UI {
     this.dialog(who, text, [{ text: 'Дальше', fn }]);
   }
 
+  // Время реплик идёт отдельно от поставленной на паузу смены.
+  conversation(lines, choices, onEnd) {
+    let index = 0;
+    const advance = () => {
+      if (index === lines.length) {
+        this.dialogTimer = null;
+        if (choices.length) this.renderChoices(choices);
+        else { this.closeDialog(); onEnd(); }
+        return;
+      }
+      const [who, text, seconds, cue] = lines[index++];
+      this.dialog(who, text, []);
+      this.dialogTimer = { left: seconds, advance };
+      cue?.();
+    };
+    advance();
+  }
+
+  updateDialog(dt) {
+    const timer = this.dialogTimer;
+    if (timer && (timer.left -= dt) <= 0) timer.advance();
+  }
+
   dialog(who, text, choices) {
     if (this.G.phase === 'act') return;
     this.G.director.desk?.voice.stop();
@@ -67,9 +90,15 @@ export class UI {
       npc.bubbleEl.style.opacity = '0';
     }
     this.dialogOpen = true;
-    this.choices = choices;
     $('dialogWho').textContent = who;
     $('dialogText').textContent = text;
+    this.renderChoices(choices);
+    if (!$('dialog').open) $('dialog').showModal();
+    this.G.player.frozen = true;
+  }
+
+  renderChoices(choices) {
+    this.choices = choices;
     const box = $('dialogChoices');
     box.innerHTML = '';
     choices.forEach((c, i) => {
@@ -78,17 +107,18 @@ export class UI {
       b.onclick = () => this.choose(i);
       box.appendChild(b);
     });
-    $('dialog').showModal();
-    this.G.player.frozen = true;
   }
 
   choose(i) {
     const c = this.choices[i];
+    if (!c || this.dialogTimer) return;
     this.closeDialog();
     c.fn();
   }
 
   closeDialog() {
+    this.dialogTimer = null;
+    this.choices = [];
     this.dialogOpen = false;
     $('dialog').close();
     this.G.player.frozen = false;

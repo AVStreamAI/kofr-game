@@ -259,7 +259,7 @@ renderer.setAnimationLoop((t) => {
     dragging = eDown = false;
     eTarget = null;
   }
-  if (G.ui.dialogOpen) return;
+  if (G.ui.dialogOpen) { G.ui.updateDialog(dt); return; }
   readInput();
   if (G.phase !== 'intro' && G.phase !== 'act') {
     G.time += dt;

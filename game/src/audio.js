@@ -36,6 +36,20 @@ function tone(freq, dur, { type = 'sine', gain = 0.2, slide = 0, delay = 0 } = {
 
 export const sfx = {
   unlock() { ac(); },
+  dial() {
+    tone(425, .85, { gain: .068 });
+    tone(425, .36, { gain: .055, delay: 1.4 });
+  },
+  paper() {
+    noise(.36, { freq: 2100, gain: .19 });
+    noise(.56, { freq: 1050, gain: .16 });
+  },
+  ring() {
+    for (const delay of [0, .16, .32, .95, 1.11, 1.27]) {
+      tone(810, .16, { gain: .05, delay });
+      tone(1080, .17, { gain: .034, delay });
+    }
+  },
   plug() { noise(0.05, { freq: 3500, q: 3, gain: 0.5 }); tone(180, 0.08, { type: 'square', gain: 0.08 }); },
   bounce() { tone(220, 0.12, { type: 'triangle', gain: 0.25, slide: 0.6 }); },
   radio() { noise(0.08, { freq: 1800, q: 0.8, gain: 0.25 }); },

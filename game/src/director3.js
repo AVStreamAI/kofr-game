@@ -183,24 +183,56 @@ export class Director3 extends BaseDirector {
   // В списках вас нет никогда: охрана → организаторы → охрана → организаторы → звонок охране.
   talkGuard() {
     const G = this.G;
+    const g = L.guard;
+    const guard = 'Охранник';
+    const phone = 'Кирилл · телефон';
+    const dial = ['Телефон', 'Гудки…', 2, sfx.dial];
     const steps = [
-      ['Охранник', L.guard.noList, 'Набрать Кирилла. Он вчера лично подавал списки.'],
-      ['Кирилл · телефон', L.org.first, 'Попросить посмотреть в разделе «Оборудование».'],
-      ['Охранник', L.guard.callAgain, 'Кирилл, у меня тут пропуск только на кофр. Позвони на пост.'],
-      ['Кирилл · телефон', L.org.second, 'Подождать, пока зазвонит телефон на посту.'],
-      ['Охранник', L.guard.pass, 'Спасибо. На выезде нас тоже посчитайте.'],
+      {
+        lines: [[guard, g.noList, 2.4]],
+        answer: 'Позвонить Кириллу. «Кирилл, нас нет в списках».',
+        pulse: 3,
+      },
+      {
+        lines: [dial, [phone, L.org.first, 3.4, sfx.radio]],
+        answer: 'Посмотрите, пожалуйста, на обороте. Вчера в девять прислали.',
+      },
+      {
+        lines: [
+          ['Проходная', 'Охранник переворачивает лист.', 1.6, sfx.paper],
+          [guard, g.search, 2.1], [guard, g.still, 1.8],
+          [guard, g.callAgain, 2],
+        ],
+        answer: 'Снова набрать Кирилла. «Кофе уже внутри. Мы пока на улице».',
+        pulse: 4,
+      },
+      {
+        lines: [
+          dial, [phone, L.org.second, 2.9, sfx.radio],
+          ['Проходная', 'На посту звонит телефон.', 1.8, sfx.ring],
+          [guard, g.phone, 2.3, sfx.radio], [guard, g.pass, 2.6],
+        ],
+      },
     ];
     const i = this.guardStep || 0;
-    const [who, line, text] = steps[i];
+    const step = steps[i];
+    // После отхода возвращаемся к последней реплике, без повторного звонка.
+    const lines = this.guardResume ? step.lines.slice(-1).map(([who, text]) => [who, text, .6]) : step.lines;
+    this.guardResume = false;
     const next = () => {
-      if (i === steps.length - 1) return this.openGate();
-      if (i === 0 || i === 2) G.addPulse(i === 0 ? 3 : 4);
+      if (step.pulse) G.addPulse(step.pulse);
       if (G.phase === 'act') return;
-      if (i !== 1) sfx.radio();
       this.guardStep = i + 1;
       this.talkGuard();
     };
-    G.ui.dialog(who, line, [{ text, fn: next }, { text: 'Отойти', fn: () => {} }]);
+    const choices = step.answer ? [
+      { text: step.answer, fn: next },
+      { text: 'Отойти', fn: () => { this.guardResume = true; } },
+    ] : [];
+    G.ui.conversation(lines, choices, () => {
+      this.openGate();
+      this.later(1.2, () => G.npcs.guard.say(g.grumble, 3));
+    });
   }
 
   openGate() {
